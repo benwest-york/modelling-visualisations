@@ -33,5 +33,5 @@ function animate(){
   frameId=requestAnimationFrame(tick);
 }
 function selectMode(next){mode=next;buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));canvas.setAttribute('aria-label',({one:'Thirty illustrative traces starting dispersed and converging to one solution',two:'Thirty illustrative traces separating into two distinct solutions',diffuse:'Thirty illustrative traces with no well-defined common solution'})[mode]);animate()}
-buttons.forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));window.addEventListener('resize',render);animate();
+buttons.forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));window.addEventListener('resize',render);revealed=-1;render();
 </script></body></html>
