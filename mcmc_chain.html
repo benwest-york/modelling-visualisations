@@ -1,0 +1,375 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MCMC Jump Chain</title><style>:root {
+  --bg: #0f172a;
+  --panel: #111827;
+  --panel-2: #1f2937;
+  --panel-3: #0b1220;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --accent: #38bdf8;
+  --accent-2: #a78bfa;
+  --accent-3: #34d399;
+  --warning: #f59e0b;
+  --danger: #f87171;
+  --border: #334155;
+  --shadow: 0 10px 30px rgba(0,0,0,0.28);
+  --radius: 16px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: Inter, Segoe UI, Arial, sans-serif;
+  background: linear-gradient(180deg, #0b1020 0%, #111827 100%);
+  color: var(--text);
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.page {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.header-card {
+  background: linear-gradient(135deg, rgba(56,189,248,0.12), rgba(167,139,250,0.12));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+}
+.header-card h1 {
+  margin: 0 0 8px 0;
+  font-size: 30px;
+}
+.header-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.grid {
+  display: grid;
+  gap: 18px;
+}
+.grid-2 {
+  grid-template-columns: 360px 1fr;
+}
+.grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 1050px) {
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+}
+
+.panel {
+  background: rgba(17,24,39,0.94);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+.panel h2, .panel h3 {
+  margin-top: 0;
+}
+
+.controls {
+  display: grid;
+  gap: 14px;
+}
+.control-group {
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(148,163,184,0.18);
+  border-radius: 14px;
+  padding: 12px;
+}
+.control-group h3 {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+input[type="range"], input[type="number"], select {
+  width: 100%;
+}
+input[type="number"], select, input[type="text"] {
+  background: #0b1220;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+input[type="range"] {
+  accent-color: var(--accent);
+}
+button {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(56,189,248,0.18);
+}
+button.secondary {
+  background: #1f2937;
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+button.warning {
+  background: linear-gradient(135deg, #f59e0b, #f97316);
+}
+.button-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.value-readout {
+  font-size: 13px;
+  color: var(--text);
+  margin-top: 4px;
+}
+.small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+canvas {
+  width: 100%;
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border: 1px solid rgba(148,163,184,0.16);
+  border-radius: 14px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.stat-card {
+  background: #0b1220;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+}
+.stat-card .label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.stat-card .value {
+  font-size: 24px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.table-wrap {
+  overflow: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(148,163,184,0.16);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th, td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(148,163,184,0.14);
+  text-align: left;
+}
+th {
+  background: rgba(255,255,255,0.03);
+  color: var(--muted);
+  position: sticky;
+  top: 0;
+}
+tr.accept td { background: rgba(52,211,153,0.08); }
+tr.reject td { background: rgba(248,113,113,0.08); }
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pill {
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #0b1220;
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+}
+.pill.active {
+  background: rgba(56,189,248,0.16);
+  border-color: rgba(56,189,248,0.55);
+}
+
+.footer-note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.legend i {
+  width: 12px;
+  height: 12px;
+  display: inline-block;
+  border-radius: 999px;
+}
+
+.card-list {
+  display: grid;
+  gap: 14px;
+}
+.link-card {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  padding: 18px;
+  background: rgba(17,24,39,0.95);
+}
+.link-card h2 {
+  margin: 0 0 8px 0;
+  font-size: 21px;
+}
+.link-card p {
+  margin: 0 0 8px 0;
+  color: var(--muted);
+}
+
+hr.soft {
+  border: 0;
+  border-top: 1px solid rgba(148,163,184,0.16);
+  margin: 14px 0;
+}
+
+[hidden]{display:none!important}.page{max-width:1450px;padding:16px}.panel{padding:14px}.header-card{padding:14px 18px;margin-bottom:12px}.header-card h1{font-size:25px;margin:0}.compact{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.compact>div{flex:1;min-width:130px}.compact label{color:var(--text);font-size:14px}.compact input[type=checkbox]{width:auto}.control-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px}.control-row .control-group{padding:10px}.stat-card .value{font-size:22px}.legend{justify-content:center;margin:5px 0 0}.legend span{font-size:14px;color:var(--text)}.legend i{border-radius:2px;width:22px;height:4px}.charts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.note{color:var(--muted);font-size:13px;margin:8px 0}.subtitle{color:var(--muted);font-size:14px;margin:5px 0 12px}.metric{font-size:24px;font-weight:700}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}.flow{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:12px 0}.flow>div{border:1px solid var(--border);padding:12px 18px;border-radius:12px;text-align:center;background:#0b1220;min-width:120px}.flow b{display:block;font-size:21px;margin-top:4px}.flow .arrow{color:var(--muted);font-size:23px}.pill{font-size:14px;padding:7px 12px}.pill.active{color:#38bdf8}.stat-grid{gap:10px}.plot{height:clamp(270px,48vh,450px)}@media(max-width:750px){.charts{grid-template-columns:1fr}.plot{height:310px}}.plot{height:clamp(240px,40vh,400px)}</style></head><body><main class="page"><div class="panel"><div class="charts"><div><canvas id="density" class="plot"></canvas><div class="legend" id="leg"></div></div><div><canvas id="trace" class="plot"></canvas><div class="legend"><span><i style="background:#38bdf8"></i>Accepted values</span></div></div></div><div class="flow"><div>Sampled parameter value<b id="candidate">—</b></div><span class="arrow">→</span><div>SSA similarity score<b id="ssa">—</b></div><span class="arrow">→</span><div>Score &lt; 5<b id="decision">—</b></div><span class="arrow">→</span><div>Current accepted value<b id="current">—</b></div></div><div class="stats"><div class="stat-card"><div class="label">Iterations</div><div class="value" id="iterations">0</div></div><div class="stat-card"><div class="label">Accepted</div><div class="value" id="accepted">0</div></div></div><div class="control-row"><div class="control-group"><label>Sigma: <b id="sigVal"></b></label><input id="sigma" type="range" min="0.05" max="3" step="0.05" value="0.5"></div><div class="control-group"><label>Prior mean: <b id="priorVal"></b></label><input id="prior" type="range" min="0.2" max="5" step="0.1" value="2"></div><div class="control-group"><div class="button-row"><button id="step" class="secondary">Step</button><button id="ten" class="secondary">Step 10</button><button id="reset" class="secondary">Reset</button></div></div></div></div></main><script>function setupHiDPICanvas(canvas) {
+  const ratio = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+  canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  return { ctx, width: rect.width, height: rect.height };
+}
+
+function clearCanvas(ctx, width, height) {
+  ctx.clearRect(0, 0, width, height);
+}
+
+function drawAxes(ctx, width, height, opts = {}) {
+  const m = Object.assign({ left: 52, right: 18, top: 18, bottom: 38 }, opts.margin || {});
+  ctx.strokeStyle = opts.axisColor || 'rgba(148,163,184,0.65)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(m.left, m.top);
+  ctx.lineTo(m.left, height - m.bottom);
+  ctx.lineTo(width - m.right, height - m.bottom);
+  ctx.stroke();
+  return m;
+}
+
+function drawGrid(ctx, width, height, m, xTicks = 6, yTicks = 5) {
+  ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+  ctx.fillStyle = 'rgba(229,231,235,0.65)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= xTicks; i++) {
+    const x = m.left + (width - m.left - m.right) * (i / xTicks);
+    ctx.beginPath();
+    ctx.moveTo(x, m.top);
+    ctx.lineTo(x, height - m.bottom);
+    ctx.stroke();
+  }
+  for (let j = 1; j <= yTicks; j++) {
+    const y = height - m.bottom - (height - m.top - m.bottom) * (j / yTicks);
+    ctx.beginPath();
+    ctx.moveTo(m.left, y);
+    ctx.lineTo(width - m.right, y);
+    ctx.stroke();
+  }
+}
+
+function drawLineSeries(ctx, width, height, m, series, xMin, xMax, yMin, yMax, color, lineWidth = 2) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  series.forEach((p, idx) => {
+    const x = m.left + ((p.x - xMin) / (xMax - xMin || 1)) * (width - m.left - m.right);
+    const y = height - m.bottom - ((p.y - yMin) / (yMax - yMin || 1)) * (height - m.top - m.bottom);
+    if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+}
+
+function drawText(ctx, text, x, y, color='rgba(229,231,235,0.78)', align='center') {
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.fillText(text, x, y);
+}
+
+function normalPDF(x, mean, sd) {
+  const z = (x - mean) / sd;
+  return Math.exp(-0.5 * z * z) / (sd * Math.sqrt(2 * Math.PI));
+}
+
+function randomNormal(mean = 0, sd = 1) {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  return mean + sd * z;
+}
+
+function clamp(v, a, b) {
+  return Math.max(a, Math.min(b, v));
+}
+
+function mean(arr) {
+  return arr.reduce((a,b)=>a+b,0) / (arr.length || 1);
+}
+
+function variance(arr) {
+  const m = mean(arr);
+  return arr.reduce((acc, x) => acc + (x-m)*(x-m), 0) / Math.max(1, arr.length - 1);
+}
+
+function createSliderReadout(rangeInput, readoutEl, formatter=(x)=>x) {
+  function update() { readoutEl.textContent = formatter(parseFloat(rangeInput.value)); }
+  rangeInput.addEventListener('input', update);
+  update();
+}
+
+
+const $=id=>document.getElementById(id), fmt=(x,n=3)=>Number.isFinite(x)?Number(x).toPrecision(n):'—';
+function pdfLN(x,mu,s){return x>0?Math.exp(-0.5*((Math.log(x)-mu)/s)**2)/(x*s*Math.sqrt(2*Math.PI)):0;}
+function graph(canvas,x0,x1,y0,y1,xLabel,yLabel,draw){const {ctx,width:w,height:h}=setupHiDPICanvas(canvas);clearCanvas(ctx,w,h);ctx.font='13px Segoe UI,Arial';const m={left:72,right:22,top:20,bottom:52};const X=x=>m.left+(x-x0)/(x1-x0)*(w-m.left-m.right),Y=y=>h-m.bottom-(y-y0)/(y1-y0)*(h-m.top-m.bottom);ctx.strokeStyle='#334155';ctx.fillStyle='#cbd5e1';ctx.lineWidth=1;const integerX=canvas.id==='trace';const tickStep=integerX?Math.max(1,Math.ceil((x1-x0)/5)):(x1-x0)/5;const xTicks=integerX?Array.from({length:Math.floor((x1-x0)/tickStep)+1},(_,i)=>x0+i*tickStep):Array.from({length:6},(_,i)=>x0+(x1-x0)*i/5);for(const x of xTicks){ctx.beginPath();ctx.moveTo(X(x),Y(y0));ctx.lineTo(X(x),Y(y1));ctx.stroke();ctx.textAlign='center';if(xLabel)ctx.fillText(integerX?String(x):fmt(x,3),X(x),h-29);}for(let i=0;i<=5;i++){let y=y0+(y1-y0)*i/5;ctx.beginPath();ctx.moveTo(X(x0),Y(y));ctx.lineTo(X(x1),Y(y));ctx.stroke();ctx.textAlign='right';ctx.fillText(fmt(y,3),m.left-9,Y(y)+4);}ctx.strokeStyle='#94a3b8';ctx.beginPath();ctx.moveTo(X(x0),Y(y1));ctx.lineTo(X(x0),Y(y0));ctx.lineTo(X(x1),Y(y0));ctx.stroke();ctx.textAlign='center';ctx.fillText(xLabel,(X(x0)+X(x1))/2,h-6);ctx.save();ctx.translate(16,(Y(y0)+Y(y1))/2);ctx.rotate(-Math.PI/2);ctx.fillText(yLabel,0,0);ctx.restore();ctx.save();ctx.beginPath();ctx.rect(X(x0),Y(y1),X(x1)-X(x0),Y(y0)-Y(y1));ctx.clip();draw(ctx,X,Y);ctx.restore();}
+function line(ctx,X,Y,pts,color,width=2.5,dash=[]){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));ctx.stroke();ctx.setLineDash([]);}
+function dot(ctx,X,Y,x,y,color,r=4){ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Y(y),r,0,Math.PI*2);ctx.fill();}
+function legend(items){return items.map(([color,label])=>`<span><i style="background:${color}"></i>${label}</span>`).join('');}
+function bind(ids,fn){ids.forEach(id=>$(id).addEventListener('input',fn));window.addEventListener('resize',fn);}
+const BLUE='#38bdf8', ORANGE='#f59e0b', GREEN='#34d399', RED='#f87171', WHITE='#e5e7eb', PURPLE='#a78bfa';
+
+let chain=[],iterations=0,last=null;function priorParams(){return {mu:Math.log(+$('prior').value)-Math.log(2)/2,s:Math.sqrt(Math.log(2))}}function bounds(){let cur=chain.at(-1),sigma=+$('sigma').value;return cur===undefined?null:[Math.max(0,cur-sigma),cur+sigma]}function restrictedDraw(b,mu,s){const peak=pdfLN(Math.max(b[0],Math.min(b[1],Math.exp(mu-s*s))),mu,s);let x;do{x=b[0]+Math.random()*(b[1]-b[0]);}while(x<=0||Math.random()*peak>pdfLN(x,mu,s));return x}function step(){let {mu,s}=priorParams(),b=bounds();let value=b?restrictedDraw(b,mu,s):Math.exp(randomNormal(mu,s));let score=1.4+5.5*Math.pow(Math.log(value/2),2)+Math.random()*2.8;let ok=score<5;iterations++;last={value,score,ok,b};if(ok)chain.push(value);render()}function render(){let {mu,s}=priorParams(),b=bounds(),cur=chain.at(-1),sigma=+$('sigma').value,prior=+$('prior').value;let max=Math.max(8,prior*5,(b?.[1]||0)*1.12,(last?.value||0)*1.12),density=x=>pdfLN(x,mu,s),peak=density(Math.exp(mu-s*s)),y=peak*1.15;$('sigVal').textContent=sigma.toFixed(2);$('priorVal').textContent=prior.toFixed(1);$('iterations').textContent=iterations;$('accepted').textContent=chain.length;$('candidate').textContent=last?fmt(last.value,4):'—';$('ssa').textContent=last?last.score.toFixed(2):'—';$('decision').textContent=last?(last.ok?'ACCEPT':'REJECT'):'—';$('decision').style.color=last?(last.ok?GREEN:RED):WHITE;$('current').textContent=cur!==undefined?fmt(cur,4):'—';$('leg').innerHTML=legend([[BLUE,'Prior'],...(b?[[PURPLE,'Proposal window'],[WHITE,'Current accepted value']]:[]),...(last?[[last.ok?GREEN:RED,'Last sampled value']]:[])]);graph($('density'),0,max,0,y,'Parameter value','Probability density',(ctx,X,Y)=>{if(b){ctx.fillStyle='rgba(167,139,250,.22)';ctx.fillRect(X(b[0]),Y(y),X(b[1])-X(b[0]),Y(0)-Y(y));for(let x of b)line(ctx,X,Y,[[x,0],[x,y]],PURPLE,1.5,[5,4])}line(ctx,X,Y,Array.from({length:1001},(_,i)=>[max*i/1000,density(max*i/1000)]),BLUE,3);if(cur!==undefined)line(ctx,X,Y,[[cur,0],[cur,y]],WHITE,1,[4,4]);if(last){line(ctx,X,Y,[[last.value,0],[last.value,y]],last.ok?GREEN:RED,2,[5,4]);dot(ctx,X,Y,last.value,density(last.value),last.ok?GREEN:RED,5)}});let ymax=Math.max(4,...chain)*1.15;graph($('trace'),0,Math.max(10,chain.length),0,ymax,'Number of accepted values','Parameter value',(ctx,X,Y)=>{let pts=chain.map((v,i)=>[i+1,v]);if(pts.length)line(ctx,X,Y,pts,BLUE,2);pts.forEach(p=>dot(ctx,X,Y,...p,BLUE,3));if(chain.length)dot(ctx,X,Y,chain.length,cur,GREEN,5)})}function reset(){chain=[];iterations=0;last=null;render()}$('step').onclick=step;$('ten').onclick=()=>{for(let i=0;i<10;i++)step()};$('reset').onclick=reset;bind(['sigma'],render);$('prior').oninput=reset;render();</script></body></html>
