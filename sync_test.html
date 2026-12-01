@@ -1,0 +1,26 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PowerPoint Sync Test</title>
+</head>
+<body>
+
+    <h1 id="display">Waiting for input...</h1>
+
+    <button onclick="sendMessage()">Test synchronisation</button>
+
+    <script>
+        const channel = new BroadcastChannel("presentation");
+
+        function sendMessage() {
+            channel.postMessage("Synchronisation successful!");
+        }
+
+        channel.onmessage = function(event) {
+            document.getElementById("display").textContent = event.data;
+        };
+    </script>
+
+</body>
+</html>
