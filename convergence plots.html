@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gelman–Rubin</title>
+<style>
+:root{color-scheme:dark;--bg:#0f172a;--panel:#111827;--border:#334155;--text:#e5e7eb;--muted:#9ca3af;--accent:#38bdf8}*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1020,#111827);color:var(--text);font:15px 'Segoe UI',Arial,sans-serif}main{max-width:1450px;margin:auto;padding:16px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:0 10px 30px #0004}.controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}button{font:inherit;font-weight:600;color:var(--text);background:#1f2937;border:1px solid var(--border);border-radius:12px;padding:11px 18px;cursor:pointer;flex:1;min-width:180px}button[aria-pressed=true]{border-color:#38bdf8;box-shadow:inset 0 -2px #38bdf8}button:focus-visible{outline:2px solid #38bdf8;outline-offset:3px}canvas{display:block;width:100%;height:clamp(300px,77vh,680px);background:#0b1220;border:1px solid #27364c;border-radius:14px}@media(max-width:600px){main{padding:8px}.panel{padding:9px}button{min-width:140px;padding:9px 10px;font-size:13px}canvas{height:clamp(280px,68vh,520px)}}
+</style></head><body><main><div class="panel"><div class="controls"><button data-mode="one" aria-pressed="true">Converged</button><button data-mode="two" aria-pressed="false">Non-converged (2 answers)</button><button data-mode="diffuse" aria-pressed="false">Non-converged</button></div><canvas id="trace" role="img" aria-label="Thirty illustrative parameter traces converging towards a single solution"></canvas></div></main>
+<script>
+'use strict';
+const N=600, M=30, maxY=10;
+const palette=['#38bdf8','#a78bfa','#34d399','#f59e0b','#f472b6','#60a5fa','#fb7185','#22c55e','#facc15','#c084fc','#2dd4bf','#f97316','#93c5fd','#818cf8','#a3e635','#e879f9','#67e8f9','#fda4af','#c4b5fd','#fcd34d','#4ade80','#7dd3fc','#f0abfc','#fb923c','#bef264','#99f6e4','#f9a8d4','#86efac','#a5b4fc','#fca5a5'];
+function rng(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return (seed+.5)/4294967296}}
+function normal(r){return Math.sqrt(-2*Math.log(r()))*Math.cos(2*Math.PI*r())}
+function reflect(v,lo,hi){while(v<lo||v>hi){if(v<lo)v=2*lo-v;if(v>hi)v=2*hi-v}return v}
+// Fixed seeds keep each illustrative scenario identical when revisited.
+function make(mode){const r=rng(8427), start=Array.from({length:M},(_,i)=>.45+9.1*i/(M-1));const output=[];for(let j=0;j<M;j++){let x=start[j], noise=0;const tau=38+r()*50, target=mode==='two'?(j%2===0?3.0:7.0):5;const series=[x];for(let i=1;i<=N;i++){if(mode==='diffuse'){
+// Slowly moving, weakly constrained traces: no common stationary band in the shown interval.
+const drift=.012*Math.sin(i/64+j*1.31)+.006*Math.cos(i/105+j*.79);
+x=reflect(x+drift+.105*normal(r),.25,9.75);
+}else{
+// A decaying initial offset plus autocorrelated fluctuations around the solution.
+noise=.81*noise+.095*normal(r);
+x=reflect(target+(start[j]-target)*Math.exp(-i/tau)+noise,.12,9.88);
+}series.push(x)}output.push(series)}return output}
+const data={one:make('one'),two:make('two'),diffuse:make('diffuse')};let mode='one', revealed=0, frameId=null;const duration=4000;const canvas=document.getElementById('trace');const buttons=[...document.querySelectorAll('button[data-mode]')];
+function render(){const rect=canvas.getBoundingClientRect(), w=rect.width,h=rect.height,dpr=window.devicePixelRatio||1;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);const m={l:70,r:24,t:22,b:60},pw=w-m.l-m.r,ph=h-m.t-m.b;const X=i=>m.l+i/N*pw,Y=v=>m.t+(1-v/maxY)*ph;ctx.clearRect(0,0,w,h);ctx.font='14px Segoe UI, Arial';ctx.lineWidth=1;ctx.strokeStyle='#26354b';ctx.fillStyle='#cbd5e1';for(let i=0;i<=N;i+=100){ctx.beginPath();ctx.moveTo(X(i),Y(0));ctx.lineTo(X(i),Y(maxY));ctx.stroke();ctx.textAlign='center';ctx.fillText(String(i),X(i),h-33)}for(let i=0;i<=maxY;i+=2){ctx.beginPath();ctx.moveTo(X(0),Y(i));ctx.lineTo(X(N),Y(i));ctx.stroke();ctx.textAlign='right';ctx.fillText(String(i),m.l-10,Y(i)+5)}ctx.strokeStyle='#94a3b8';ctx.beginPath();ctx.moveTo(X(0),Y(maxY));ctx.lineTo(X(0),Y(0));ctx.lineTo(X(N),Y(0));ctx.stroke();ctx.font='15px Segoe UI, Arial';ctx.textAlign='center';ctx.fillText('Number of accepted values',m.l+pw/2,h-10);ctx.save();ctx.translate(19,m.t+ph/2);ctx.rotate(-Math.PI/2);ctx.fillText('Parameter value',0,0);ctx.restore();ctx.save();ctx.beginPath();ctx.rect(m.l,m.t,pw,ph);ctx.clip();ctx.lineWidth=1.35;ctx.globalAlpha=.73;data[mode].forEach((chain,j)=>{ctx.strokeStyle=palette[j];ctx.beginPath();for(let i=0;i<=revealed;i++){const v=chain[i];if(i===0)ctx.moveTo(X(i),Y(v));else ctx.lineTo(X(i),Y(v))}ctx.stroke();if(revealed===0){ctx.fillStyle=palette[j];ctx.beginPath();ctx.arc(X(0),Y(chain[0]),2.5,0,2*Math.PI);ctx.fill()}});ctx.restore();}
+function animate(){
+  if(frameId!==null)cancelAnimationFrame(frameId);
+  revealed=0;render();let start=null;
+  function tick(now){
+    if(start===null)start=now;
+    revealed=Math.min(N,Math.floor((now-start)/duration*N));render();
+    frameId=revealed<N?requestAnimationFrame(tick):null;
+  }
+  frameId=requestAnimationFrame(tick);
+}
+function selectMode(next){mode=next;buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));canvas.setAttribute('aria-label',({one:'Thirty illustrative traces starting dispersed and converging to one solution',two:'Thirty illustrative traces separating into two distinct solutions',diffuse:'Thirty illustrative traces with no well-defined common solution'})[mode]);animate()}
+buttons.forEach(b=>b.addEventListener('click',()=>selectMode(b.dataset.mode)));window.addEventListener('resize',render);animate();
+</script></body></html>
